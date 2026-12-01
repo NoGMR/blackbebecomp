@@ -1,25 +1,35 @@
 [package]
 name = "blackbebe"
-edition.workspace = true
+description = "Command-line front end: inspect, census, convert, run."
 version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 license.workspace = true
-build = "build.rs"
-
-[lib]
-name = "blackbebe_core"
-crate-type = ["cdylib"]
-path = "src/lib.rs"
+publish.workspace = true
 
 [dependencies]
-bb-pe = { path = "../../crates/bb-pe" }
-bb-loader = { path = "../../crates/bb-loader" }
-windows-sys.workspace = true
-bb-xmem = { path = "../../crates/bb-xmem" }
-bb-acp = { path = "../../crates/bb-acp" }
-bb-d3d12 = { path = "../../crates/bb-d3d12" }
+blackbebe-core.workspace = true
+blackbebe-pe.workspace = true
+blackbebe-loader.workspace = true
+blackbebe-hle.workspace = true
+blackbebe-shader = { workspace = true, features = ["host"] }
+blackbebe-game.workspace = true
+blackbebe-formats.workspace = true
+anyhow.workspace = true
+blake3.workspace = true
+memchr.workspace = true
+clap.workspace = true
+walkdir.workspace = true
 
+[features]
+# Debug-level logs and the debugging switches (frame capture, stack dumps,
+# the host debug layer, scripted keys). Off in a plain release build.
+diagnostics = [
+    "blackbebe-core/diagnostics",
+    "blackbebe-hle/diagnostics",
+    "blackbebe-loader/diagnostics",
+    "blackbebe-shader/diagnostics",
+]
 
-bb-dstorage = { path = "../../crates/bb-dstorage" }
-
-[build-dependencies]
-cc = "1"
+[lints]
+workspace = true

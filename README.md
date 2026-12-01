@@ -1,108 +1,72 @@
-# blackbebecomp (BBC)
+# Blackbebe (BBC)
 
-<p align="center"><img src="assets/banner.jpg" alt="blackbebecomp banner" width="287"></p>
+Blackbebe is a compatibility layer and recompilation of one console title for
+Windows: it runs the title's original code natively on a PC from files **you**
+supply, and translates its graphics, audio, input and storage calls to
+Direct3D 12 and Windows. `blackbebecomp` (BBC) is this repository;
+`blackbebelauncher` (BBL) is the launcher, which builds as `blackbebe.exe`.
 
-**Nothing playable yet.** This is an early, broken work in progress. You cannot play anything with it. If you
-came here hoping to run a game, there is nothing for you here today.
+This repository contains no game files.
 
-## What this is
+## State
 
-**blackbebecomp**, **BBC** for short, is a recompilation-style translation layer written from scratch in Rust. Its
-goal is to run one Xbox Series X title natively on a Windows PC through Direct3D 12: it loads the title's own
-executable, stands in for the console's system libraries, and translates the title's console GPU shader code into
-shaders a PC graphics card can run.
+It is not finished. On the PC it is developed on (GeForce RTX 4070 12 GB,
+32 GB of RAM, 2560x1440) the title starts, loads a save and plays with ray
+tracing on, at about 5 to 15 frames a second in the open world. Known faults:
+low frame rate, texture pop-in, ghosting, and picture errors while driving.
 
-**blackbebelauncher**, **BBL** for short, is the launcher: the small program you start, which loads the title's
-executable and hands it to BBC. In this tree the launcher still builds under the name `blackbebe.exe` (with
-`blackbebe_core.dll` beside it); it will be renamed.
+## What you need
 
-No game is named here and no game files are in this repository.
+- Windows 10 or 11 (x64), a CPU with AVX2, 32 GB of RAM or more, an SSD.
+- An NVIDIA GeForce RTX card with a recent driver (RTX 40 or later for frame
+  generation, with hardware-accelerated GPU scheduling on).
+- [Rust](https://rustup.rs) (the toolchain is pinned) and the
+  [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
+  with "Desktop development with C++".
+- **Your own dump** of the title, build v1.0.2.1 (the folder with
+  `game_scarlett_master.exe`).
 
-## Honest status
+## Build and run
 
-It is still not playable. You cannot play anything with it.
+```powershell
+copy blackbebe.example.toml blackbebe.toml      # then set game_dir to your dump's folder, outside this one
+.\Get-NVIDIA-DLSS.cmd                           # once, optional: NVIDIA's DLSS and frame generation files, about 70 MB
+scripts\play-nvidia.ps1 -Exe 'D:\Games\MyDump\game_scarlett_master.exe'
+```
 
-What it does today:
+The first start builds the layer, which takes a few minutes.
+`Get-NVIDIA-DLSS.cmd` gets NVIDIA's files from
+[NVIDIA-RTX/Streamline](https://github.com/NVIDIA-RTX/Streamline) into
+`nvidia-sdk\` (git-ignored). They are NVIDIA's, under NVIDIA's licences, which
+are saved beside them; this repository does not carry them. Nothing is
+downloaded unless you run that file.
 
-- Loads the title's executable and runs it from its entry point into its render loop.
-- Start screens, menus, the intro video, the loading screen and the title's own interface text draw.
-- A picture of the 3D scene now reaches the screen, but it is badly wrong (see below). The first lit world
-  geometry (part of one building) now shows; most of the scene is still black.
-- Saving works: the title's own autosaves and settings are written and read back.
-- Keyboard input as a virtual controller (off by default, see below).
+A built `blackbebe.exe` can also be put next to `game_scarlett_master.exe` and
+started with a double click. Nothing is written into the game folder:
+settings, saves, caches and logs are kept under `%LOCALAPPDATA%\blackbebe`.
 
-What does not work:
-
-- **The 3D picture is broken.** Most of the scene's geometry and shading is missing, lighting is blocky because
-  the depth buffer is mostly unwritten (indirect draws are switched off after a graphics-device loss), and
-  brightness is wrong.
-- About 22 % of the title's shader pipelines do not translate yet (about 22,070 of 28,139 do). Every draw or compute
-  job whose shader does not translate, or whose resources cannot be bound, is skipped. A translated shader is
-  not yet a verified one.
-- It is slow: about 10-17 frames per second in the scene in the latest measured runs. Descriptor tables are now
-  kept in step on a worker thread; reading the title's memory in place on the card works but is off by default.
-- It needs a lot of memory while the world loads (about 9-11 GB for the game process); that is being cut.
-- No ray tracing yet (a builder on the PC's own ray tracing exists but is off). Audio is partial.
-- It can lose the graphics device or hang.
-- It has only been run on one PC with one NVIDIA card. Nothing else is tested.
-
-There are no releases, and there is no date for when any of this will work.
-
-## What is in the tree
-
-| Path | What it is |
+| Option | What |
 |---|---|
-| `apps/blackbebe` | The launcher (BBL) and the core library it loads |
-| `crates/bb-pe`, `crates/bb-loader` | Reading and mapping the title's executable |
-| `crates/bb-xmem` | The console's memory library on Windows |
-| `crates/bb-d3d12` | The console's Direct3D 12 interface on PC Direct3D 12 |
-| `crates/bb-shader` | Decoder for the console's RDNA 2 shader machine code and its translation to HLSL |
-| `crates/bb-dstorage` | The console's storage interface |
-| `crates/bb-acp` | The console's audio interface |
+| *(none)* | 2560x1440, DLSS Quality, no frame rate cap, frame generation ready but off |
+| `-FrameGen`, `-FrameGenX 4` | frame generation on from the start, 2 to 6 frames shown for each one rendered |
+| `-Dlss off` / `dlaa` / `balanced` / `performance` | the title's own upscaling, or another DLSS mode |
+| `-Fps 60` | a frame rate cap (30 is the title's own) |
+| `-Res 1080to1440` / `4k` | scene at 1080p upscaled by the title / 3840x2160 output |
+| `-Build diag` | the diagnostics build (slower; captures, timelines) |
+| `-More @{BLACKBEBE_X='1'}` | add or override any switch |
 
-## What you would need (if it worked)
+In the game, **F1** brings up the settings menu and **F3** the stats panel.
+`Build-Shaders.cmd` makes every shader and pipeline of the title ahead of play.
 
-- Windows 11 and a Direct3D 12 graphics card with shader model 6.6 and mesh shaders.
-- Rust and the Windows SDK (its `dxc` shader compiler).
-- Your own legally obtained copy of the title. Nothing from it is included here.
+## How it works
 
-Build with `cargo build --release`, then run `blackbebe.exe <path to the title's executable>`. Expect a black
-screen.
-
-### Keyboard controls
-
-The title expects an Xbox controller. Set `BLACKBEBE_PAD_KEYS=1` to expose a virtual GameInput gamepad driven by the
-keyboard: arrows for the D-pad, WASD for the left stick, Enter/Space for A, Escape/Backspace for B, X/Y keys for X/Y,
-Q/E for the shoulders, Shift/Ctrl for the triggers, Tab for Menu and Z for View. Set it to `0` to disable.
-`BLACKBEBE_PAD=A@2.5,B@5` still works as a scripted button schedule instead.
-
-### Closing the game window
-
-The launcher creates the game window hidden by default; set `BLACKBEBE_WINDOW=1` to show it. Closing the visible game
-window with the X button, Alt+F4 or through system shutdown ends the host process and releases the title's memory.
-A plain `WM_CLOSE` that did not come from one of those is logged and left to the title, so it does not end the
-process.
-
-### Looking inside a frame
-
-These are for finding out why the picture is wrong; none of them makes it right.
-
-- Frame notes: on selected frames every draw, compute job and texture copy is written to a text file, made or
-  skipped, with what it read and wrote, plus sampled pixel values of the textures involved
-  (`BLACKBEBE_FRAME_NOTES`, `BLACKBEBE_PROBE`, folder `BLACKBEBE_RUNS_DIR`).
-- `BLACKBEBE_PIX=1` loads the capture library of PIX on Windows, if you have it installed. It saves one frame
-  as a `.wpix` file shortly after a scene starts, and another whenever you press F9. The game freezes for a
-  while each time.
-
-## Thanks
-
-Keyboard controls and the first window-close handling were contributed by @aidenhrld (pull request 1).
-Bounds checks in the executable reader and launcher start-up error reporting with its tests were contributed by
-@NoobDeveloper2021 (pull requests 2 and 3). The audio converter's start-frame fix, audio client clean-up and
-separate shader-cache temporary files are by @NoobDeveloper2021 (pull requests 9, 14 and 15); the plain-draw
-start-vertex fix is by @User139391 (pull request 11).
+- [docs/architecture.md](docs/architecture.md): the crates and what each does.
+- [docs/findings.md](docs/findings.md): what was measured along the way.
+- [docs/fork-ray-tracing.md](docs/fork-ray-tracing.md): ray tracing.
+- [docs/dlss.md](docs/dlss.md): DLSS and frame generation.
+- [docs/replay.md](docs/replay.md): recording a frame and running it again.
 
 ## License
 
-GPL-3.0-only (GNU General Public License, version 3). See `LICENSE`. Earlier snapshots and the first outside
-contributions were under the MIT license; see `NOTICE`.
+GPL-3.0-or-later. See [LICENSE](LICENSE); the one file that is not covered is
+named in [docs/asset-policy.md](docs/asset-policy.md).
